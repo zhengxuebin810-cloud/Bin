@@ -1,0 +1,1726 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>脆皮捏捏小游戏</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #2f2b36;
+        --ink-soft: rgba(47, 43, 54, 0.55);
+        --btn-bg: rgba(255, 255, 255, 0.92);
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; padding: 0; height: 100%; }
+      body {
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+        color: var(--ink);
+        overflow: hidden;
+      }
+      #app {
+        height: 100dvh;
+        background: linear-gradient(180deg, #e8f4f8, #d9edf4);
+        transition: background 0.7s ease;
+      }
+      .wrap {
+        max-width: 600px;
+        height: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        padding: calc(14px + env(safe-area-inset-top, 0px)) 22px
+          max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+
+      /* ---------- top bar ---------- */
+      .topbar {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .brand svg { width: 38px; height: 38px; flex: none; filter: drop-shadow(0 3px 6px rgba(90, 60, 80, 0.18)); }
+      .brand-name { font-size: 21px; font-weight: 800; letter-spacing: 1px; line-height: 1.1; white-space: nowrap; }
+      .brand-sub {
+        font-size: 9.5px; font-weight: 600; letter-spacing: 1.7px;
+        color: var(--ink-soft); margin-top: 3px; white-space: nowrap;
+      }
+      .top-btns { display: flex; gap: 8px; flex: none; }
+      .circle-btn {
+        width: 48px; height: 48px; border-radius: 50%;
+        border: none; background: var(--btn-bg); color: var(--ink);
+        box-shadow: 0 6px 18px rgba(80, 60, 90, 0.14), inset 0 1px 0 #fff;
+        display: grid; place-items: center; cursor: pointer;
+        transition: transform 0.12s ease;
+        font-family: inherit;
+      }
+      .circle-btn:active { transform: scale(0.92); }
+      .circle-btn svg { width: 24px; height: 24px; display: block; }
+      .circle-btn.off { color: rgba(47, 43, 54, 0.35); }
+      .circle-btn.on { background: var(--ink); color: #fff; }
+      .circle-btn.gesture-btn {
+        width: auto; border-radius: 999px; padding: 0 15px;
+        display: flex; align-items: center; gap: 6px;
+        font-size: 13.5px; font-weight: 700; white-space: nowrap;
+      }
+      .circle-btn.gesture-btn svg { width: 20px; height: 20px; }
+
+      /* ---------- name row ---------- */
+      .name-row {
+        display: flex; align-items: flex-end; justify-content: space-between;
+        gap: 14px; margin-top: 16px;
+      }
+      h1 {
+        margin: 0; font-size: clamp(36px, 10vw, 50px); font-weight: 800;
+        letter-spacing: 2px; line-height: 1.08;
+      }
+      .desc { margin: 7px 0 0; font-size: 13.5px; color: var(--ink-soft); line-height: 1.45; }
+      .force { display: flex; align-items: flex-end; gap: 8px; flex: none; padding-bottom: 6px; }
+      .force-label { font-size: 14px; color: var(--ink-soft); line-height: 1; padding-bottom: 1px; }
+      .bars { display: flex; align-items: flex-end; gap: 3.5px; }
+      .bars i {
+        display: block; width: 5px; border-radius: 3px;
+        background: rgba(47, 43, 54, 0.16);
+        transition: background 0.08s linear;
+      }
+      .bars i:nth-child(1) { height: 7px; }
+      .bars i:nth-child(2) { height: 10px; }
+      .bars i:nth-child(3) { height: 13px; }
+      .bars i:nth-child(4) { height: 16px; }
+      .bars i:nth-child(5) { height: 19px; }
+      .bars i.on { background: var(--ink); }
+
+      /* ---------- stage ---------- */
+      .stage { position: relative; flex: 1; min-height: 0; }
+      #cv {
+        position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+        touch-action: none; user-select: none; -webkit-user-select: none;
+        -webkit-touch-callout: none; cursor: pointer;
+      }
+      .hint {
+        position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+        background: rgba(47, 43, 54, 0.55); color: #fff;
+        font-size: 13px; padding: 7px 16px; border-radius: 999px;
+        pointer-events: none; white-space: nowrap;
+        transition: opacity 0.45s ease; backdrop-filter: blur(4px);
+      }
+      .hint.gone { opacity: 0; }
+
+      /* ---------- gesture (camera pinch) ---------- */
+      .gesture-status {
+        position: absolute; left: 50%; top: 2px; transform: translateX(-50%);
+        background: rgba(47, 43, 54, 0.62); color: #fff;
+        font-size: 13px; padding: 7px 16px; border-radius: 999px;
+        pointer-events: none; white-space: nowrap; z-index: 6;
+        opacity: 0; transition: opacity 0.35s ease; backdrop-filter: blur(4px);
+        max-width: 94%;
+      }
+      .gesture-status.show { opacity: 1; }
+      .gesture-box {
+        position: absolute; right: 2px; bottom: 54px; z-index: 5;
+        width: 122px; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.92);
+        box-shadow: 0 10px 26px rgba(80, 60, 90, 0.28);
+        background: #241f2b; display: none;
+      }
+      .gesture-box.show { display: block; }
+      .gesture-box video {
+        width: 100%; height: 100%; object-fit: cover; display: block;
+        transform: scaleX(-1);
+      }
+      .gesture-box canvas {
+        position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+      }
+      .gesture-label {
+        position: absolute; left: 6px; top: 6px;
+        background: rgba(47, 43, 54, 0.55); color: #fff;
+        font-size: 10px; padding: 2px 8px; border-radius: 999px;
+        pointer-events: none; backdrop-filter: blur(3px);
+      }
+      .gesture-meter {
+        position: absolute; left: 8px; right: 8px; bottom: 7px; height: 5px;
+        border-radius: 3px; background: rgba(255, 255, 255, 0.35); overflow: hidden;
+      }
+      .gesture-meter i {
+        display: block; height: 100%; width: 100%; border-radius: 3px;
+        background: #f28cae; transform: scaleX(0); transform-origin: left center;
+      }
+      .gesture-help {
+        position: absolute; left: 50%; top: 36px; transform: translateX(-50%);
+        width: min(94%, 430px); z-index: 10; display: none;
+        background: rgba(255, 255, 255, 0.97); border-radius: 20px;
+        box-shadow: 0 18px 44px rgba(60, 40, 70, 0.28);
+        padding: 18px 20px 16px;
+      }
+      .gesture-help.show { display: block; }
+      .gesture-help h2 { margin: 0 0 8px; font-size: 17px; font-weight: 800; }
+      .gesture-help p, .gesture-help li {
+        font-size: 13.5px; line-height: 1.6; color: rgba(47, 43, 54, 0.78);
+      }
+      .gesture-help p { margin: 0; }
+      .gesture-help ol { margin: 10px 0 0; padding-left: 19px; }
+      .gesture-help li { margin: 4px 0; }
+      .gesture-help-btns { display: flex; gap: 8px; margin-top: 15px; }
+      .gesture-help-btns button {
+        border: none; border-radius: 999px; padding: 11px 14px;
+        font-family: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+      }
+      .gesture-help-btns button:active { transform: scale(0.97); }
+      #gestureRetryBtn { flex: 1; background: var(--ink); color: #fff; }
+      #gestureHelpClose { background: rgba(47, 43, 54, 0.08); color: var(--ink); }
+
+      /* ---------- picker tray ---------- */
+      .picker {
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+        padding: 6px 2px 2px;
+      }
+      .pick {
+        border: 2px solid transparent; background: rgba(255,255,255,0.45); border-radius: 18px;
+        padding: 5px 2px 6px; cursor: pointer; font-family: inherit; color: var(--ink);
+        display: flex; flex-direction: column; align-items: center; gap: 1px;
+        transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+      }
+      .pick:active { transform: scale(0.94); }
+      .pick canvas { width: 52px; height: 52px; display: block; }
+      .pick span { font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+      .pick.active { border-color: rgba(47,43,54,0.75); background: rgba(255,255,255,0.9); }
+      .meta-row {
+        display: flex; justify-content: space-between; align-items: center;
+        font-size: 12.5px; color: var(--ink-soft); padding: 7px 4px 8px;
+      }
+      .meta-row b { color: var(--ink); font-weight: 700; }
+      @media (max-width: 430px) {
+        .circle-btn { width: 44px; height: 44px; }
+        .circle-btn.gesture-btn { width: auto; padding: 0 11px; font-size: 13px; }
+        .brand-sub { letter-spacing: 1.1px; }
+        .gesture-box { width: 100px; bottom: 50px; }
+      }
+      @media (max-width: 380px) {
+        .brand-name { font-size: 20px; }
+        .pick span { font-size: 11.5px; }
+        .wrap { padding-left: 16px; padding-right: 16px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #app { transition-duration: 0.01s; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="wrap">
+        <div class="topbar">
+          <div class="brand">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <defs>
+                <radialGradient id="markGrad" cx="36%" cy="30%" r="85%">
+                  <stop offset="0%" stop-color="#ffd9e4" />
+                  <stop offset="60%" stop-color="#f49bb8" />
+                  <stop offset="100%" stop-color="#dd6f97" />
+                </radialGradient>
+              </defs>
+              <path d="M24 4 C35 4 43 12 43 23 C43 35 35 44 24 44 C13 44 5 35 5 23 C5 12 13 4 24 4 Z" fill="url(#markGrad)" />
+              <path d="M25 13 L21 20 L27 24 L22 31 L26 36" fill="none" stroke="#fff4f7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+              <ellipse cx="16" cy="14" rx="6" ry="3.6" fill="#ffffff" opacity="0.65" transform="rotate(-28 16 14)" />
+            </svg>
+            <div>
+              <div class="brand-name">脆皮捏捏</div>
+              <div class="brand-sub">CRACKLE SQUISH</div>
+            </div>
+          </div>
+          <div class="top-btns">
+            <button class="circle-btn gesture-btn" id="gestureBtn" type="button" aria-label="手势捏开关" aria-pressed="false" title="手势捏：对着摄像头捏合拇指和食指">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="7.6" cy="8.2" r="3.1" />
+                <circle cx="16.6" cy="8.2" r="3.1" />
+                <path d="M6.2 11.2c-.4 3.4.6 6.6 3.2 8.6" />
+                <path d="M18 11.2c.5 3.6-.8 7-3.6 8.8" />
+                <path d="M9.4 19.8h5.2" />
+              </svg>
+              <span>手势捏</span>
+            </button>
+            <button class="circle-btn" id="resetBtn" type="button" aria-label="换个新的">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 9a8 8 0 1 1-.6 5" />
+                <path d="M4 4v5h5" />
+              </svg>
+            </button>
+            <button class="circle-btn" id="soundBtn" type="button" aria-label="声音开关" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none" />
+                <path class="wave" d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.4 7.4 0 0 1 0 10.4" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="name-row">
+          <div>
+            <h1 id="itemName">海盐果冻</h1>
+            <p class="desc" id="itemDesc">Q弹湿润，捏下去 duang duang 弹回来</p>
+          </div>
+          <div class="force" aria-hidden="true">
+            <span class="force-label">力度</span>
+            <span class="bars" id="bars"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+        </div>
+
+        <div class="stage" id="stage">
+          <canvas id="cv" role="img" aria-label="脆皮捏捏，按住捏它，脆皮会裂开掉渣"></canvas>
+          <div class="hint" id="hint">按住捏 · 或点右上角「手势捏」隔空捏</div>
+          <div class="gesture-status" id="gestureStatus" role="status"></div>
+          <div class="gesture-box" id="gestureBox" aria-hidden="true">
+            <video id="gestureVideo" playsinline muted></video>
+            <canvas id="gestureCanvas" width="244" height="183"></canvas>
+            <div class="gesture-label">画面只在本机识别</div>
+            <div class="gesture-meter"><i id="gestureMeterFill"></i></div>
+          </div>
+          <div class="gesture-help" id="gestureHelp" role="alertdialog" aria-labelledby="gestureHelpTitle">
+            <h2 id="gestureHelpTitle">摄像头权限没弹出来</h2>
+            <p id="gestureHelpText"></p>
+            <ol id="gestureHelpSteps">
+              <li>Chrome：点地址栏左侧的图标 → 网站设置 → 摄像头 → 允许；Safari：设置 → 网站 → 摄像头 → 允许</li>
+              <li>Mac 系统设置 → 隐私与安全性 → 摄像头 → 打开 Chrome / Safari</li>
+              <li>回到游戏，点下面的「再试一次」</li>
+            </ol>
+            <div class="gesture-help-btns">
+              <button id="gestureRetryBtn" type="button">再试一次开启摄像头</button>
+              <button id="gestureHelpClose" type="button">先用手捏</button>
+            </div>
+          </div>
+        </div>
+        <nav class="picker" id="picker" aria-label="选择捏捏"></nav>
+        <div class="meta-row">
+          <span>已捏 <b id="count">0</b> 下</span>
+          <span>制作者 · <b>郑乐妍</b></span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ================= item definitions ================= */
+        var ITEMS = [
+          {
+            key: "jelly", name: "海盐果冻", short: "海盐果冻",
+            desc: "Q弹湿润，捏下去 duang duang 弹回来",
+            bg: ["#e9f5f9", "#d8edf5"], shape: "circle", crackable: false, glossy: 1,
+            shell: ["#d8f4ff", "#7fd0f5", "#2b97d8"], inner: ["#bdeaff", "#5fc0ef", "#1f8fd6"],
+            squash: 0.20, bulge: 0.17, spring: 95, damp: 4.6, material: "jelly", seed: 11
+          },
+          {
+            key: "egg", name: "爆浆鹅蛋", short: "鹅蛋爆浆",
+            desc: "捏裂脆壳，黄色流心慢慢淌出来",
+            bg: ["#eef3e6", "#dde9d2"], shape: "egg", crackable: true, glossy: 0.25,
+            shell: ["#fffdf4", "#f3ead6", "#d9c8a6"], inner: ["#ffffff", "#f6f1e4", "#e2d7bf"],
+            flow: ["#ffd75e", "#ff9d1c", "#e87600"], origin: [0.10, 0.02],
+            squash: 0.13, bulge: 0.10, spring: 130, damp: 9, material: "egg", seed: 23
+          },
+          {
+            key: "potato", name: "脆皮土豆", short: "脆皮土豆",
+            desc: "外皮酥脆掉渣，咔嚓咔嚓露出绵软内里",
+            bg: ["#f7efe0", "#efe0c6"], shape: "potato", crackable: true, glossy: 0.12,
+            shell: ["#eec088", "#c98a45", "#8f5a1e"], inner: ["#fbf0d2", "#f3dfae", "#dec084"],
+            origin: [-0.05, -0.05],
+            squash: 0.11, bulge: 0.08, spring: 155, damp: 11.5, material: "potato", seed: 37
+          },
+          {
+            key: "mango", name: "芒果方方", short: "芒果方方",
+            desc: "方形小蛋糕，表面铺满芒果块",
+            bg: ["#fdf4de", "#f9e8c2"], shape: "square", crackable: false, glossy: 0.35,
+            shell: ["#fff6d8", "#ffd97a", "#eda93c"], inner: ["#fffaf0", "#ffefc4", "#f2d894"],
+            squash: 0.15, bulge: 0.11, spring: 110, damp: 7.2, material: "mango", seed: 41
+          },
+          {
+            key: "berry", name: "草莓流心", short: "草莓流心",
+            desc: "捏开粉色脆皮，白色流心淌出来",
+            bg: ["#fae9ee", "#f6dbe3"], shape: "berry", crackable: true, glossy: 0.4,
+            shell: ["#ffd3df", "#f28cae", "#d95782"], inner: ["#ffffff", "#fdf3ee", "#ecd9d2"],
+            flow: ["#ffffff", "#fff6ef", "#f3ddd2"], origin: [0.34, 0.30],
+            squash: 0.14, bulge: 0.10, spring: 120, damp: 8.4, material: "berry", seed: 53
+          }
+        ];
+
+        /* ================= helpers ================= */
+        function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function rng(seed) {
+          var s = seed >>> 0;
+          return function () {
+            s = (s * 1664525 + 1013904223) >>> 0;
+            return s / 4294967296;
+          };
+        }
+
+        /* fine matte grain texture, shared by every shell */
+        var grain = document.createElement("canvas");
+        grain.width = grain.height = 512;
+        (function () {
+          var g = grain.getContext("2d");
+          var r = rng(987654);
+          var i, x, y, s;
+          for (i = 0; i < 26000; i++) {
+            x = r() * 512; y = r() * 512; s = r() < 0.85 ? 1 : 2;
+            var pick = r();
+            if (pick < 0.42) g.fillStyle = "rgba(255,255,255," + (0.05 + r() * 0.13) + ")";
+            else if (pick < 0.82) g.fillStyle = "rgba(70,45,30," + (0.04 + r() * 0.10) + ")";
+            else g.fillStyle = "rgba(120,90,60," + (0.05 + r() * 0.10) + ")";
+            g.fillRect(x, y, s, s);
+          }
+          for (i = 0; i < 260; i++) { /* soft blotches */
+            x = r() * 512; y = r() * 512;
+            var rad = 8 + r() * 30;
+            var gr = g.createRadialGradient(x, y, 0, x, y, rad);
+            var tone = r() < 0.5 ? "255,255,255" : "90,60,40";
+            gr.addColorStop(0, "rgba(" + tone + "," + (0.03 + r() * 0.05) + ")");
+            gr.addColorStop(1, "rgba(" + tone + ",0)");
+            g.fillStyle = gr;
+            g.beginPath(); g.arc(x, y, rad, 0, 6.2832); g.fill();
+          }
+        })();
+
+        /* ================= crack cells (voronoi shards) ================= */
+        function clipBisector(poly, pi, pj) {
+          /* keep points closer to pi than pj */
+          var a = pj[0] - pi[0], b = pj[1] - pi[1];
+          var c = (pj[0] * pj[0] + pj[1] * pj[1] - pi[0] * pi[0] - pi[1] * pi[1]) / 2;
+          var out = [];
+          for (var i = 0; i < poly.length; i++) {
+            var cur = poly[i], nxt = poly[(i + 1) % poly.length];
+            var dc = a * cur[0] + b * cur[1] - c;
+            var dn = a * nxt[0] + b * nxt[1] - c;
+            if (dc <= 0) out.push(cur);
+            if ((dc < 0 && dn > 0) || (dc > 0 && dn < 0)) {
+              var t = dc / (dc - dn);
+              out.push([cur[0] + (nxt[0] - cur[0]) * t, cur[1] + (nxt[1] - cur[1]) * t]);
+            }
+          }
+          return out;
+        }
+        function makeCells(item) {
+          var r = rng(item.seed * 7919);
+          var seeds = [], i, j;
+          var cols = 7, rows = 8;
+          for (j = 0; j < rows; j++) {
+            for (i = 0; i < cols; i++) {
+              seeds.push([
+                -1.05 + (i + 0.5) * (2.1 / cols) + (r() - 0.5) * 0.16,
+                -1.08 + (j + 0.5) * (2.16 / rows) + (r() - 0.5) * 0.15
+              ]);
+            }
+          }
+          var cells = [];
+          for (i = 0; i < seeds.length; i++) {
+            var poly = [[-1.3, -1.3], [1.3, -1.3], [1.3, 1.3], [-1.3, 1.3]];
+            for (j = 0; j < seeds.length; j++) {
+              if (j !== i) poly = clipBisector(poly, seeds[i], seeds[j]);
+              if (!poly.length) break;
+            }
+            if (poly.length < 3) continue;
+            var cx = 0, cy = 0;
+            poly.forEach(function (pt) { cx += pt[0]; cy += pt[1]; });
+            cx /= poly.length; cy /= poly.length;
+            var dx = cx - item.origin[0], dy = cy - item.origin[1];
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            cells.push({
+              poly: poly, cx: cx, cy: cy, dist: dist,
+              threshold: 0.06 + 0.80 * clamp(dist / 1.02, 0, 1),
+              shade: (r() - 0.5) * 0.16,
+              rotDir: (r() - 0.5) * 2,
+              detachable: dist > 0.22 && r() < 0.5,
+              detached: false
+            });
+          }
+          return cells;
+        }
+
+        /* ================= per-item state ================= */
+        var states = {};
+        ITEMS.forEach(function (item) {
+          var r = rng(item.seed * 104729);
+          var deco = [], i;
+          for (i = 0; i < 26; i++) deco.push([r() * 1.7 - 0.85, r() * 1.7 - 0.85, 0.02 + r() * 0.05, r()]);
+          states[item.key] = {
+            damage: 0, cells: item.crackable ? makeCells(item) : null,
+            shards: [], deco: deco, flowAmt: 0
+          };
+        });
+
+        /* ================= shape outline ================= */
+        function outlinePoints(item, p, vel, time, pressX) {
+          var pts = [], N = 84, i, t, c, s, x, y;
+          var wob = clamp(Math.abs(vel) * 0.05, 0, 0.045);
+          for (i = 0; i < N; i++) {
+            t = (i / N) * Math.PI * 2;
+            c = Math.cos(t); s = Math.sin(t);
+            if (item.shape === "circle") { x = c; y = s; }
+            else if (item.shape === "egg") {
+              var w = 0.79 * (1 - 0.30 * Math.max(0, -s) * Math.max(0, -s));
+              x = c * w; y = s * 1.0;
+            } else if (item.shape === "potato") {
+              var n = 1 + 0.035 * Math.sin(3 * t + 1.2) + 0.022 * Math.sin(5 * t + 0.4);
+              x = c * 1.05 * n; y = s * 0.80 * n;
+              var ca = Math.cos(-0.18), sa = Math.sin(-0.18);
+              var rx = x * ca - y * sa, ry = x * sa + y * ca;
+              x = rx; y = ry;
+            } else if (item.shape === "square") {
+              var e = 0.46;
+              x = Math.sign(c) * Math.pow(Math.abs(c), e) * 0.94;
+              y = Math.sign(s) * Math.pow(Math.abs(s), e) * 0.90;
+            } else { /* berry */
+              var taper = 1 - 0.38 * Math.pow(Math.max(0, s), 1.6);
+              x = c * 0.92 * taper;
+              y = s * 0.97 + (s > 0 ? 0.16 * s * s * s : 0);
+            }
+            /* jelly wobble + release jiggle */
+            var wobScale = item.key === "jelly" ? 1.7 : 1;
+            var rad = 1 + wob * wobScale * Math.sin(3 * t - time * 22) +
+                      (holding && p > 0.93 ? 0.004 * Math.sin(time * 55 + 4 * t) : 0);
+            x *= rad; y *= rad;
+            /* finger dent near the top where pressed */
+            if (p > 0.02 && y < -0.15) {
+              var ddx = x - pressX;
+              y += p * 0.13 * Math.exp(-(ddx * ddx) / 0.16) * clamp((-y - 0.15) / 0.7, 0, 1);
+            }
+            /* slight sitting flatten */
+            if (y > 0.84) y = 0.84 + (y - 0.84) * 0.72;
+            pts.push([x, y]);
+          }
+          return pts;
+        }
+        function tracePath(ctx, pts) {
+          var n = pts.length, i;
+          ctx.beginPath();
+          var mx = (pts[0][0] + pts[n - 1][0]) / 2, my = (pts[0][1] + pts[n - 1][1]) / 2;
+          ctx.moveTo(mx, my);
+          for (i = 0; i < n; i++) {
+            var cur = pts[i], nxt = pts[(i + 1) % n];
+            ctx.quadraticCurveTo(cur[0], cur[1], (cur[0] + nxt[0]) / 2, (cur[1] + nxt[1]) / 2);
+          }
+          ctx.closePath();
+        }
+        function tracePoly(ctx, poly) {
+          ctx.beginPath();
+          ctx.moveTo(poly[0][0], poly[0][1]);
+          for (var i = 1; i < poly.length; i++) ctx.lineTo(poly[i][0], poly[i][1]);
+          ctx.closePath();
+        }
+        function shellGradient(ctx, colors) {
+          var g = ctx.createRadialGradient(-0.42, -0.55, 0.12, 0.08, 0.12, 1.45);
+          g.addColorStop(0, colors[0]);
+          g.addColorStop(0.52, colors[1]);
+          g.addColorStop(1, colors[2]);
+          return g;
+        }
+
+        /* ================= drawing one squishy ================= */
+        function drawSquishy(ctx, cx, cy, R, item, st, p, vel, time, pressX, thumb) {
+          var pc = clamp(p, -0.35, 1.05);
+          var sx = 1 + item.bulge * pc;
+          var sy = 1 - item.squash * pc;
+          var pts = outlinePoints(item, pc, vel, time, pressX);
+
+          if (!thumb) {
+            /* soft contact shadow */
+            var shW = R * 0.92 * (1 + 0.10 * clamp(pc, 0, 1));
+            var sh = ctx.createRadialGradient(cx, cy + R * 0.94, 4, cx, cy + R * 0.94, shW);
+            sh.addColorStop(0, "rgba(74,48,58," + (0.26 + 0.08 * clamp(pc, 0, 1)).toFixed(3) + ")");
+            sh.addColorStop(0.65, "rgba(74,48,58,0.12)");
+            sh.addColorStop(1, "rgba(74,48,58,0)");
+            ctx.save();
+            ctx.translate(cx, cy + R * 0.94);
+            ctx.scale(1, 0.20);
+            ctx.translate(-cx, -(cy + R * 0.94));
+            ctx.fillStyle = sh;
+            ctx.beginPath(); ctx.arc(cx, cy + R * 0.94, shW, 0, 6.2832); ctx.fill();
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(R * sx, R * sy);
+          var lw = 1.4 / R; /* ~1.4px line in normalized space */
+
+          /* ---- inner body (revealed where shell opens) ---- */
+          tracePath(ctx, pts);
+          ctx.fillStyle = shellGradient(ctx, item.inner);
+          ctx.fill();
+          ctx.save();
+          tracePath(ctx, pts); ctx.clip();
+          ctx.globalAlpha = item.key === "jelly" ? 0.35 : 0.75;
+          ctx.drawImage(grain, -1.25, -1.25, 2.5, 2.5);
+          ctx.globalAlpha = 1;
+          /* inner ambient occlusion at edges */
+          var ao = ctx.createRadialGradient(0, -0.1, 0.55, 0, 0, 1.25);
+          ao.addColorStop(0, "rgba(60,35,25,0)");
+          ao.addColorStop(1, "rgba(60,35,25,0.28)");
+          ctx.fillStyle = ao;
+          ctx.fillRect(-1.3, -1.3, 2.6, 2.6);
+          ctx.restore();
+
+          /* ---- flow / filling ooze ---- */
+          if (item.flow && st.flowAmt > 0.02) drawFlow(ctx, item, st, time, lw);
+          if (item.key === "jelly") drawJellyInside(ctx, st, pc, time);
+          if (item.key === "mango" && st.damage > 0) { /* never damaged; placeholder guard */ }
+
+          /* ---- shell ---- */
+          if (item.crackable && st.cells) {
+            drawCrackedShell(ctx, item, st, pts, lw, R);
+          } else {
+            tracePath(ctx, pts);
+            ctx.fillStyle = shellGradient(ctx, item.shell);
+            if (item.key === "jelly") ctx.globalAlpha = 0.58;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.save();
+            tracePath(ctx, pts); ctx.clip();
+            ctx.globalAlpha = item.key === "jelly" ? 0.30 : 0.8;
+            ctx.drawImage(grain, -1.25, -1.25, 2.5, 2.5);
+            ctx.globalAlpha = 1;
+            if (item.key === "mango") drawMangoTop(ctx, pc, vel, time, lw);
+            /* soft surface creases while squeezing soft items */
+            if (pc > 0.25) {
+              ctx.strokeStyle = "rgba(90,55,30," + (0.16 * (pc - 0.25)).toFixed(3) + ")";
+              ctx.lineWidth = lw * 2.2; ctx.lineCap = "round";
+              ctx.beginPath();
+              ctx.moveTo(-0.62, 0.18); ctx.quadraticCurveTo(-0.2, 0.34, 0.25, 0.26);
+              ctx.moveTo(0.62, 0.05); ctx.quadraticCurveTo(0.25, 0.2, -0.1, 0.14);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          /* ---- decorations that sit on the shell ---- */
+          if (item.key === "berry") drawBerryTop(ctx, st, lw);
+          if (item.key === "potato") drawPotatoEyes(ctx, st, lw);
+
+          /* ---- lighting: broad sheen + specular + bottom shade ---- */
+          ctx.save();
+          tracePath(ctx, pts); ctx.clip();
+          var sheen = ctx.createRadialGradient(-0.40, -0.58, 0.02, -0.40, -0.58, 0.95);
+          sheen.addColorStop(0, "rgba(255,255,255," + (0.34 + 0.30 * item.glossy).toFixed(3) + ")");
+          sheen.addColorStop(0.55, "rgba(255,255,255,0.10)");
+          sheen.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = sheen;
+          ctx.fillRect(-1.3, -1.3, 2.6, 2.6);
+          var shade = ctx.createLinearGradient(0, 0.25, 0, 1.15);
+          shade.addColorStop(0, "rgba(70,40,30,0)");
+          shade.addColorStop(1, "rgba(70,40,30,0.20)");
+          ctx.fillStyle = shade;
+          ctx.fillRect(-1.3, -1.3, 2.6, 2.6);
+          if (item.glossy > 0.3) {
+            ctx.save();
+            ctx.translate(-0.38, -0.52);
+            ctx.rotate(-0.6);
+            var spec = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.30);
+            spec.addColorStop(0, "rgba(255,255,255," + (0.55 * item.glossy).toFixed(3) + ")");
+            spec.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.fillStyle = spec;
+            ctx.scale(1, 0.45);
+            ctx.beginPath(); ctx.arc(0, 0, 0.30, 0, 6.2832); ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+
+          /* faint rim */
+          tracePath(ctx, pts);
+          ctx.strokeStyle = "rgba(80,50,40,0.14)";
+          ctx.lineWidth = lw;
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
+        function drawCrackedShell(ctx, item, st, pts, lw, R) {
+          var grad = shellGradient(ctx, item.shell);
+          /* pass 1: lifted-cell drop shadows onto the inner body */
+          st.cells.forEach(function (cell) {
+            if (cell.detached) return;
+            var sep = clamp((st.damage - cell.threshold) / 0.28, 0, 1);
+            if (sep <= 0.02) return;
+            var off = cellOffset(item, cell, sep);
+            ctx.save();
+            tracePath(ctx, pts); ctx.clip();
+            ctx.translate(off[0], off[1] + 0.028 * sep);
+            ctx.translate(cell.cx, cell.cy);
+            ctx.rotate(cell.rotDir * 0.10 * sep);
+            ctx.translate(-cell.cx, -cell.cy);
+            tracePoly(ctx, cell.poly);
+            ctx.fillStyle = "rgba(66,40,30," + (0.20 * sep).toFixed(3) + ")";
+            ctx.fill();
+            ctx.restore();
+          });
+          /* pass 2: the shell cells themselves */
+          st.cells.forEach(function (cell) {
+            if (cell.detached) return;
+            var sep = clamp((st.damage - cell.threshold) / 0.28, 0, 1);
+            var crackStart = Math.max(0.03, cell.threshold - 0.18);
+            var crack = clamp((st.damage - crackStart) / 0.18, 0, 1);
+            var off = cellOffset(item, cell, sep);
+            ctx.save();
+            tracePath(ctx, pts); ctx.clip();
+            ctx.translate(off[0], off[1]);
+            ctx.translate(cell.cx, cell.cy);
+            ctx.rotate(cell.rotDir * 0.10 * sep);
+            var grow = 1 + 0.012 * sep; /* shell edge thickness illusion */
+            ctx.scale(grow, grow);
+            ctx.translate(-cell.cx, -cell.cy);
+            tracePoly(ctx, cell.poly);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            /* per-shard tone shift once it lifts */
+            if (sep > 0.02) {
+              ctx.fillStyle = cell.shade > 0
+                ? "rgba(255,255,255," + (cell.shade * sep).toFixed(3) + ")"
+                : "rgba(70,45,35," + (-cell.shade * sep).toFixed(3) + ")";
+              ctx.fill();
+            }
+            ctx.save();
+            tracePoly(ctx, cell.poly); ctx.clip();
+            ctx.globalAlpha = 0.8;
+            ctx.drawImage(grain, -1.25, -1.25, 2.5, 2.5);
+            ctx.globalAlpha = 1;
+            /* shell edge: darker line on the underside of lifted shards */
+            if (sep > 0.02) {
+              ctx.strokeStyle = "rgba(90,60,45," + (0.35 * sep).toFixed(3) + ")";
+              ctx.lineWidth = lw * 3;
+              tracePoly(ctx, cell.poly);
+              ctx.stroke();
+            }
+            ctx.restore();
+            /* hairline cracks before the shard separates */
+            if (crack > 0.02 && sep < 0.55) {
+              tracePoly(ctx, cell.poly);
+              ctx.strokeStyle = "rgba(84,58,44," + (0.42 * crack * (1 - sep)).toFixed(3) + ")";
+              ctx.lineWidth = lw * 1.1;
+              ctx.stroke();
+            }
+            ctx.restore();
+          });
+        }
+        function cellOffset(item, cell, sep) {
+          if (sep <= 0) return [0, 0];
+          var dx = cell.cx - item.origin[0], dy = cell.cy - item.origin[1];
+          var len = Math.sqrt(dx * dx + dy * dy) || 1;
+          var push = 0.055 * sep;
+          var droop = cell.cy > 0.1 ? 0.05 * sep * sep : 0.012 * sep;
+          return [(dx / len) * push, (dy / len) * push + droop];
+        }
+
+        function drawFlow(ctx, item, st, time, lw) {
+          var amt = st.flowAmt;
+          var ox = item.origin[0], oy = item.origin[1];
+          var dripLen = 0.18 + 0.62 * amt;
+          var wob = Math.sin(time * 3.1) * 0.012 * amt;
+          ctx.save();
+          var g = ctx.createRadialGradient(ox - 0.08, oy - 0.10, 0.02, ox, oy + dripLen * 0.4, 0.62);
+          g.addColorStop(0, item.flow[0]);
+          g.addColorStop(0.55, item.flow[1]);
+          g.addColorStop(1, item.flow[2]);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          /* pool at the crack + a glossy drip running down */
+          ctx.ellipse(ox, oy + 0.05, 0.20 + 0.16 * amt, 0.16 + 0.12 * amt, 0, 0, 6.2832);
+          ctx.fill();
+          ctx.beginPath();
+          var topY = oy + 0.08, botY = oy + dripLen;
+          var wTop = 0.085 + 0.05 * amt, wBot = 0.055 + 0.045 * amt;
+          ctx.moveTo(ox - wTop, topY);
+          ctx.bezierCurveTo(ox - wTop * 0.7, oy + dripLen * 0.45, ox - wBot + wob, botY - 0.16, ox - wBot * 0.55 + wob, botY - 0.045);
+          ctx.quadraticCurveTo(ox + wob, botY + 0.075, ox + wBot * 0.75 + wob, botY - 0.04);
+          ctx.bezierCurveTo(ox + wBot + wob, botY - 0.18, ox + wTop * 0.75, oy + dripLen * 0.45, ox + wTop, topY);
+          ctx.quadraticCurveTo(ox, topY - 0.07, ox - wTop, topY);
+          ctx.fill();
+          /* wet highlight streak */
+          ctx.strokeStyle = "rgba(255,255,255,0.75)";
+          ctx.lineWidth = lw * 3.2;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(ox - wTop * 0.38, oy + 0.16);
+          ctx.quadraticCurveTo(ox - wBot * 0.4 + wob * 0.6, oy + dripLen * 0.55, ox - wBot * 0.25 + wob, botY - 0.10);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.beginPath();
+          ctx.ellipse(ox - 0.09, oy - 0.03, 0.055, 0.032, -0.6, 0, 6.2832);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        function drawJellyInside(ctx, st, pc, time) {
+          ctx.save();
+          /* bubbles suspended in the jelly */
+          st.deco.forEach(function (d, i) {
+            var bx = d[0] * 0.82, by = d[1] * 0.82 + Math.sin(time * 1.4 + i * 1.7) * 0.008;
+            if (bx * bx + by * by > 0.72) return;
+            var br = d[2] * (1 + 0.25 * pc);
+            var g = ctx.createRadialGradient(bx - br * 0.35, by - br * 0.4, br * 0.1, bx, by, br);
+            g.addColorStop(0, "rgba(255,255,255,0.85)");
+            g.addColorStop(0.6, "rgba(255,255,255,0.22)");
+            g.addColorStop(1, "rgba(255,255,255,0.05)");
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(bx, by, br, 0, 6.2832); ctx.fill();
+            ctx.strokeStyle = "rgba(255,255,255,0.35)";
+            ctx.lineWidth = 0.004;
+            ctx.stroke();
+          });
+          /* sea-salt crystals */
+          ctx.fillStyle = "rgba(255,255,255,0.92)";
+          [[-0.34, -0.30, 0.045], [0.30, -0.44, 0.036], [0.46, 0.14, 0.05], [-0.48, 0.28, 0.038], [0.08, 0.46, 0.042], [-0.10, -0.58, 0.03]]
+            .forEach(function (c) {
+              ctx.beginPath();
+              ctx.moveTo(c[0], c[1] - c[2]);
+              ctx.lineTo(c[0] + c[2] * 0.72, c[1]);
+              ctx.lineTo(c[0], c[1] + c[2]);
+              ctx.lineTo(c[0] - c[2] * 0.72, c[1]);
+              ctx.closePath(); ctx.fill();
+            });
+          ctx.restore();
+        }
+
+        function drawMangoTop(ctx, pc, vel, time, lw) {
+          var jig = clamp(Math.abs(vel) * 0.02, 0, 0.03) * Math.sin(time * 26);
+          var cubes = [
+            [-0.44, -0.34, 0.30, -0.16], [-0.02, -0.46, 0.34, 0.12], [0.42, -0.30, 0.28, -0.08],
+            [-0.30, 0.10, 0.32, 0.20], [0.22, 0.16, 0.30, -0.22], [-0.52, 0.42, 0.26, 0.10],
+            [0.52, 0.44, 0.27, 0.16], [0.02, 0.52, 0.28, -0.12]
+          ];
+          cubes.forEach(function (cb, i) {
+            var s = cb[2], x = cb[0], y = cb[1] + jig * (i % 2 ? 1 : -0.6) - pc * 0.02;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(cb[3]);
+            /* shadow */
+            ctx.fillStyle = "rgba(150,90,20,0.28)";
+            roundRect(ctx, -s / 2, -s / 2 + 0.035, s, s, s * 0.30);
+            ctx.fill();
+            var g = ctx.createRadialGradient(-s * 0.22, -s * 0.28, s * 0.08, 0, 0, s * 0.85);
+            g.addColorStop(0, "#ffe08a");
+            g.addColorStop(0.55, "#ffb52e");
+            g.addColorStop(1, "#f08c00");
+            ctx.fillStyle = g;
+            roundRect(ctx, -s / 2, -s / 2, s, s, s * 0.30);
+            ctx.fill();
+            ctx.save();
+            roundRect(ctx, -s / 2, -s / 2, s, s, s * 0.30);
+            ctx.clip();
+            ctx.globalAlpha = 0.5;
+            ctx.drawImage(grain, -s / 2, -s / 2, s, s);
+            ctx.globalAlpha = 1;
+            var spec = ctx.createRadialGradient(-s * 0.2, -s * 0.26, 0, -s * 0.2, -s * 0.26, s * 0.5);
+            spec.addColorStop(0, "rgba(255,255,255,0.65)");
+            spec.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.fillStyle = spec;
+            ctx.fillRect(-s / 2, -s / 2, s, s);
+            ctx.restore();
+            ctx.strokeStyle = "rgba(190,110,10,0.35)";
+            ctx.lineWidth = lw;
+            roundRect(ctx, -s / 2, -s / 2, s, s, s * 0.30);
+            ctx.stroke();
+            ctx.restore();
+          });
+          /* mint leaf */
+          ctx.save();
+          ctx.translate(0.58, -0.62);
+          ctx.rotate(0.5 + jig * 2);
+          var lg = ctx.createLinearGradient(0, -0.16, 0, 0.16);
+          lg.addColorStop(0, "#6fce8b");
+          lg.addColorStop(1, "#2f7d4a");
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.moveTo(0, -0.17);
+          ctx.quadraticCurveTo(0.17, -0.05, 0.10, 0.13);
+          ctx.quadraticCurveTo(0.04, 0.20, 0, 0.17);
+          ctx.quadraticCurveTo(-0.05, 0.20, -0.11, 0.12);
+          ctx.quadraticCurveTo(-0.17, -0.06, 0, -0.17);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(30,90,50,0.55)";
+          ctx.lineWidth = lw * 1.4;
+          ctx.beginPath(); ctx.moveTo(0, -0.15); ctx.quadraticCurveTo(0.01, 0, 0, 0.15); ctx.stroke();
+          ctx.restore();
+        }
+        function roundRect(ctx, x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + w, y, x + w, y + h, r);
+          ctx.arcTo(x + w, y + h, x, y + h, r);
+          ctx.arcTo(x, y + h, x, y, r);
+          ctx.arcTo(x, y, x + w, y, r);
+          ctx.closePath();
+        }
+
+        function drawBerryTop(ctx, st, lw) {
+          /* seeds, fading where the shell has opened */
+          ctx.save();
+          var seeds = [
+            [-0.44, -0.34], [0, -0.42], [0.44, -0.34], [-0.58, 0.02], [-0.20, -0.04],
+            [0.20, -0.04], [0.58, 0.02], [-0.42, 0.36], [0, 0.34], [-0.18, 0.62], [0.16, 0.66]
+          ];
+          seeds.forEach(function (sd) {
+            var dx = sd[0] - 0.34, dy = sd[1] - 0.30;
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            var alpha = 0.85 * clamp((dist - st.damage * 0.85) / 0.25, 0, 1);
+            if (alpha <= 0.02) return;
+            ctx.save();
+            ctx.translate(sd[0], sd[1]);
+            ctx.rotate(sd[0] * 0.5);
+            ctx.fillStyle = "rgba(255,240,201," + alpha.toFixed(3) + ")";
+            ctx.beginPath(); ctx.ellipse(0, 0, 0.028, 0.045, 0, 0, 6.2832); ctx.fill();
+            ctx.fillStyle = "rgba(150,60,80," + (alpha * 0.35).toFixed(3) + ")";
+            ctx.beginPath(); ctx.ellipse(0.008, 0.014, 0.020, 0.034, 0, 0, 6.2832); ctx.fill();
+            ctx.restore();
+          });
+          /* calyx leaves */
+          var leaves = [[-0.52, -0.86, -0.9], [-0.26, -0.96, -0.45], [0, -1.0, 0], [0.26, -0.96, 0.45], [0.52, -0.86, 0.9]];
+          leaves.forEach(function (lf) {
+            ctx.save();
+            ctx.translate(lf[0] * 0.68, lf[1] * 0.90);
+            ctx.scale(0.84, 0.84);
+            ctx.rotate(lf[2]);
+            var g = ctx.createLinearGradient(0, -0.24, 0, 0.1);
+            g.addColorStop(0, "#63c47e");
+            g.addColorStop(1, "#2e7a48");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.moveTo(0, -0.26);
+            ctx.quadraticCurveTo(0.15, -0.08, 0.09, 0.10);
+            ctx.quadraticCurveTo(0, 0.16, -0.09, 0.10);
+            ctx.quadraticCurveTo(-0.15, -0.08, 0, -0.26);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(28,84,48,0.5)";
+            ctx.lineWidth = lw * 1.3;
+            ctx.beginPath(); ctx.moveTo(0, -0.23); ctx.lineTo(0, 0.12); ctx.stroke();
+            ctx.restore();
+          });
+          ctx.strokeStyle = "#2e7a48";
+          ctx.lineWidth = lw * 5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(0, -0.94);
+          ctx.quadraticCurveTo(0.03, -1.08, 0.12, -1.16);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function drawPotatoEyes(ctx, st, lw) {
+          ctx.save();
+          var eyes = [[-0.52, -0.28], [0.30, -0.44], [0.62, 0.10], [-0.30, 0.34], [0.14, 0.48]];
+          eyes.forEach(function (e) {
+            var dx = e[0] + 0.05, dy = e[1] + 0.05;
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            var alpha = clamp((dist - st.damage * 0.8) / 0.25, 0, 1);
+            if (alpha <= 0.02) return;
+            var g = ctx.createRadialGradient(e[0], e[1], 0.005, e[0], e[1], 0.075);
+            g.addColorStop(0, "rgba(90,52,16," + (0.75 * alpha).toFixed(3) + ")");
+            g.addColorStop(0.55, "rgba(120,72,24," + (0.4 * alpha).toFixed(3) + ")");
+            g.addColorStop(1, "rgba(120,72,24,0)");
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.ellipse(e[0], e[1], 0.085, 0.06, 0.4, 0, 6.2832); ctx.fill();
+            ctx.fillStyle = "rgba(255,226,176," + (0.5 * alpha).toFixed(3) + ")";
+            ctx.beginPath(); ctx.ellipse(e[0] - 0.02, e[1] + 0.035, 0.045, 0.02, 0.4, 0, 6.2832); ctx.fill();
+          });
+          ctx.restore();
+        }
+
+        /* ================= audio: synthesized realistic squish ================= */
+        var AC = null, master = null, noiseBuf = null, soundOn = true;
+        var foamNode = null, foamGain = null, foamFilter = null;
+
+        function ensureAudio() {
+          if (!AC) {
+            var Ctor = window.AudioContext || window.webkitAudioContext;
+            if (!Ctor) return;
+            AC = new Ctor();
+            var comp = AC.createDynamicsCompressor();
+            comp.threshold.value = -18; comp.ratio.value = 6;
+            comp.attack.value = 0.003; comp.release.value = 0.18;
+            comp.connect(AC.destination);
+            master = AC.createGain();
+            master.gain.value = 0.95;
+            master.connect(comp);
+            /* small-room reverb for a close-mic ASMR feel */
+            var conv = AC.createConvolver();
+            var len = Math.floor(AC.sampleRate * 0.38);
+            var imp = AC.createBuffer(2, len, AC.sampleRate);
+            for (var ch = 0; ch < 2; ch++) {
+              var d = imp.getChannelData(ch);
+              for (var i = 0; i < len; i++) {
+                d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6) * 0.5;
+              }
+            }
+            conv.buffer = imp;
+            var wet = AC.createGain(); wet.gain.value = 0.16;
+            master.connect(conv); conv.connect(wet); wet.connect(comp);
+            /* shared noise buffer, slightly pink */
+            var nlen = AC.sampleRate * 2;
+            noiseBuf = AC.createBuffer(1, nlen, AC.sampleRate);
+            var nd = noiseBuf.getChannelData(0);
+            var last = 0;
+            for (var n = 0; n < nlen; n++) {
+              var white = Math.random() * 2 - 1;
+              last = last * 0.72 + white * 0.28;
+              nd[n] = white * 0.55 + last * 0.9;
+            }
+          }
+          if (AC.state === "suspended") AC.resume();
+        }
+        function noiseHit(o) {
+          if (!soundOn || !AC) return;
+          var t = AC.currentTime + (o.delay || 0);
+          var src = AC.createBufferSource();
+          src.buffer = noiseBuf;
+          src.loop = true;
+          src.playbackRate.value = 0.85 + Math.random() * 0.4;
+          var f = AC.createBiquadFilter();
+          f.type = o.type || "bandpass";
+          f.frequency.setValueAtTime(o.freq, t);
+          if (o.sweep) f.frequency.exponentialRampToValueAtTime(Math.max(40, o.sweep), t + o.dur);
+          f.Q.value = o.q == null ? 1.1 : o.q;
+          var g = AC.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(o.gain, t + (o.attack || 0.004));
+          g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+          src.connect(f); f.connect(g); g.connect(master);
+          src.start(t, Math.random() * 1.4);
+          src.stop(t + o.dur + 0.05);
+        }
+        function toneHit(o) {
+          if (!soundOn || !AC) return;
+          var t = AC.currentTime + (o.delay || 0);
+          var osc = AC.createOscillator();
+          osc.type = o.type || "sine";
+          osc.frequency.setValueAtTime(o.f0, t);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(28, o.f1), t + o.dur);
+          var g = AC.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(o.gain, t + (o.attack || 0.006));
+          g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+          if (o.lfo) {
+            var lfo = AC.createOscillator(), lg = AC.createGain();
+            lfo.frequency.value = o.lfo;
+            lg.gain.value = o.lfoDepth || 40;
+            lfo.connect(lg); lg.connect(osc.frequency);
+            lfo.start(t); lfo.stop(t + o.dur + 0.05);
+          }
+          osc.connect(g); g.connect(master);
+          osc.start(t); osc.stop(t + o.dur + 0.05);
+        }
+
+        var MAT = {
+          egg:    { fLo: 2600, fHi: 5600, tick: 2350, crunch: 0.25, thump: 95 },
+          potato: { fLo: 750,  fHi: 2600, tick: 820,  crunch: 1.0,  thump: 75 },
+          berry:  { fLo: 1700, fHi: 3900, tick: 1550, crunch: 0.45, thump: 88 },
+          mango:  { fLo: 500,  fHi: 1300, tick: 620,  crunch: 0.15, thump: 82 },
+          jelly:  { fLo: 900,  fHi: 2200, tick: 1100, crunch: 0.0,  thump: 70 }
+        };
+
+        /* a fracture: one snap + a tail of smaller micro-cracks */
+        function crackCluster(material, intensity) {
+          var m = MAT[material];
+          var n = Math.round(3 + intensity * 7 + Math.random() * 3);
+          var delay = 0;
+          for (var i = 0; i < n; i++) {
+            var fall = Math.pow(0.72, i);
+            noiseHit({
+              delay: delay,
+              dur: 0.014 + Math.random() * 0.030 + m.crunch * 0.03,
+              type: i === 0 ? "highpass" : "bandpass",
+              freq: lerp(m.fLo, m.fHi, Math.random()),
+              q: 1.4 + Math.random() * 2.2,
+              gain: (0.10 + intensity * 0.30) * fall * (0.7 + Math.random() * 0.6),
+              attack: 0.0015
+            });
+            if (i < 3) {
+              toneHit({
+                delay: delay, f0: m.tick * (0.85 + Math.random() * 0.4),
+                f1: m.tick * 0.62, dur: 0.035 + Math.random() * 0.03,
+                gain: 0.035 * intensity * fall, attack: 0.0015
+              });
+            }
+            delay += 0.008 + Math.random() * (0.02 + m.crunch * 0.055);
+          }
+          if (m.crunch > 0.3) { /* granular crumble bed */
+            noiseHit({
+              delay: 0.01, dur: 0.16 + intensity * 0.22, type: "lowpass",
+              freq: 1500, sweep: 620, q: 0.6,
+              gain: 0.10 + intensity * 0.16, attack: 0.012
+            });
+          }
+        }
+        function sndPress(item) {
+          var m = MAT[item.material];
+          toneHit({ f0: m.thump * 1.5, f1: m.thump * 0.62, dur: 0.20, gain: 0.20, attack: 0.008 });
+          if (item.material === "jelly") {
+            noiseHit({ dur: 0.22, type: "bandpass", freq: 1400, sweep: 480, q: 1.6, gain: 0.10, attack: 0.02 });
+            toneHit({ f0: 330, f1: 150, dur: 0.26, gain: 0.10, lfo: 26, lfoDepth: 26 });
+          } else if (item.material === "mango") {
+            noiseHit({ dur: 0.24, type: "lowpass", freq: 900, sweep: 380, q: 0.7, gain: 0.13, attack: 0.025 });
+          } else {
+            noiseHit({ dur: 0.18, type: "lowpass", freq: 1100, sweep: 420, q: 0.7, gain: 0.11, attack: 0.02 });
+          }
+        }
+        function sndRelease(item, strength, flowAmt) {
+          if (item.material === "jelly") {
+            toneHit({ f0: 165, f1: 380 + strength * 220, dur: 0.38, gain: 0.16, lfo: 21, lfoDepth: 55 });
+            noiseHit({ dur: 0.20, type: "bandpass", freq: 650, sweep: 2100, q: 2.0, gain: 0.07, attack: 0.01 });
+          } else if (item.material === "mango") {
+            toneHit({ f0: 210, f1: 430, dur: 0.20, gain: 0.09, type: "triangle" });
+            noiseHit({ dur: 0.16, type: "bandpass", freq: 520, sweep: 1500, q: 1.8, gain: 0.06, attack: 0.01 });
+          } else {
+            /* sticky peel + wet squelch */
+            noiseHit({ dur: 0.15, type: "bandpass", freq: 480, sweep: 1750, q: 2.4, gain: 0.08 + strength * 0.05, attack: 0.008 });
+            noiseHit({ delay: 0.03, dur: 0.24, type: "lowpass", freq: 820, sweep: 300, q: 0.8, gain: 0.09, attack: 0.02 });
+            toneHit({ f0: 150, f1: 86, dur: 0.20, gain: 0.09 });
+            if (flowAmt > 0.35) { /* drip bloop */
+              toneHit({ delay: 0.16, f0: 880, f1: 290, dur: 0.11, gain: 0.055, attack: 0.004 });
+              toneHit({ delay: 0.34, f0: 760, f1: 260, dur: 0.10, gain: 0.04, attack: 0.004 });
+            }
+          }
+        }
+        /* continuous foam-compression noise while holding */
+        function foamStart(item) {
+          if (!AC || foamNode) return;
+          foamNode = AC.createBufferSource();
+          foamNode.buffer = noiseBuf; foamNode.loop = true;
+          foamFilter = AC.createBiquadFilter();
+          foamFilter.type = "lowpass"; foamFilter.frequency.value = 520; foamFilter.Q.value = 0.6;
+          foamGain = AC.createGain(); foamGain.gain.value = 0;
+          foamNode.connect(foamFilter); foamFilter.connect(foamGain); foamGain.connect(master);
+          foamNode.start(0, Math.random());
+        }
+        function foamSet(level, freq) {
+          if (!foamGain || !AC) return;
+          var t = AC.currentTime;
+          foamGain.gain.setTargetAtTime(soundOn ? clamp(level, 0, 0.16) : 0, t, 0.045);
+          foamFilter.frequency.setTargetAtTime(freq, t, 0.06);
+        }
+        function foamStop() {
+          if (!foamNode || !AC) return;
+          var node = foamNode, g = foamGain;
+          g.gain.setTargetAtTime(0, AC.currentTime, 0.05);
+          setTimeout(function () { try { node.stop(); } catch (e) {} }, 260);
+          foamNode = null; foamGain = null; foamFilter = null;
+        }
+
+        /* ================= stage / main loop ================= */
+        var app = document.getElementById("app");
+        var stage = document.getElementById("stage");
+        var cv = document.getElementById("cv");
+        var ctx = cv.getContext("2d");
+        var nameEl = document.getElementById("itemName");
+        var descEl = document.getElementById("itemDesc");
+        var hintEl = document.getElementById("hint");
+        var countEl = document.getElementById("count");
+        var bars = document.querySelectorAll("#bars i");
+
+        var current = 0;
+        var p = 0, vel = 0, holding = false, peak = 0, pressX = 0;
+        /* camera gesture state: pinch amount drives the same squeeze */
+        var gestureOn = false, gestureHolding = false, gesturePresent = false;
+        var gestureSqueeze = 0, gestureTargetSqueeze = 0;
+        var gestureHandX = 0.5, gestureHandY = 0.5, gestureLastSeen = 0;
+        var gestureMeterFill = document.getElementById("gestureMeterFill");
+        var count = 0, lastT = performance.now(), time = 0;
+        var W = 0, H = 0, DPR = 1;
+        var hintShown = true;
+
+        function item() { return ITEMS[current]; }
+        function state() { return states[item().key]; }
+
+        function resize() {
+          var rect = stage.getBoundingClientRect();
+          DPR = Math.min(2, window.devicePixelRatio || 1);
+          W = rect.width; H = rect.height;
+          cv.width = Math.round(W * DPR);
+          cv.height = Math.round(H * DPR);
+        }
+        if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+        window.addEventListener("resize", resize);
+        resize();
+
+        function geometry() {
+          var R = Math.min(W * 0.40, H * 0.335);
+          return { cx: W / 2, cy: H * 0.455, R: R };
+        }
+
+        function drawShards(st, geo) {
+          st.shards.forEach(function (sh) {
+            ctx.save();
+            ctx.translate(sh.x, sh.y);
+            ctx.rotate(sh.rot);
+            ctx.scale(sh.scale, sh.scale);
+            if (sh.landed) {
+              ctx.save();
+              ctx.translate(0, 4);
+              tracePoly(ctx, sh.poly);
+              ctx.fillStyle = "rgba(74,48,58,0.16)";
+              ctx.fill();
+              ctx.restore();
+            }
+            tracePoly(ctx, sh.poly);
+            var g = ctx.createLinearGradient(0, -30, 0, 30);
+            g.addColorStop(0, sh.light);
+            g.addColorStop(1, sh.dark);
+            ctx.fillStyle = g;
+            ctx.fill();
+            ctx.save();
+            tracePoly(ctx, sh.poly); ctx.clip();
+            ctx.globalAlpha = 0.7;
+            ctx.drawImage(grain, -40, -40, 80, 80);
+            ctx.globalAlpha = 1;
+            ctx.restore();
+            ctx.strokeStyle = "rgba(90,60,45,0.30)";
+            ctx.lineWidth = 1 / sh.scale;
+            tracePoly(ctx, sh.poly);
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        function render() {
+          ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+          ctx.clearRect(0, 0, W, H);
+          var geo = geometry();
+          /* studio light pool behind the squishy */
+          var pool = ctx.createRadialGradient(geo.cx, geo.cy - geo.R * 0.3, 10, geo.cx, geo.cy, geo.R * 2.1);
+          pool.addColorStop(0, "rgba(255,255,255,0.42)");
+          pool.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = pool;
+          ctx.fillRect(0, 0, W, H);
+          var breathe = holding ? 0 : Math.sin(time * 1.6) * 0.006;
+          drawShards(state(), geo);
+          drawSquishy(ctx, geo.cx, geo.cy, geo.R, item(), state(),
+            p + breathe, vel, time, pressX, false);
+          if (gestureOn && gesturePresent) {
+            /* fingertip ring: shrinks as the pinch closes */
+            var gx = clamp(gestureHandX, 0.06, 0.94) * W;
+            var gy = clamp(gestureHandY, 0.08, 0.92) * H;
+            var gr = lerp(30, 13, gestureSqueeze);
+            ctx.beginPath(); ctx.arc(gx, gy, gr, 0, 6.2832);
+            ctx.fillStyle = "rgba(255,255,255,0.14)"; ctx.fill();
+            ctx.strokeStyle = gestureSqueeze > 0.3
+              ? "rgba(217,87,130,0.8)" : "rgba(47,43,54,0.45)";
+            ctx.lineWidth = 2.2; ctx.stroke();
+            ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, 6.2832);
+            ctx.fillStyle = gestureSqueeze > 0.3
+              ? "rgba(217,87,130,0.9)" : "rgba(47,43,54,0.55)";
+            ctx.fill();
+          }
+          if (gestureOn && gestureMeterFill) {
+            gestureMeterFill.style.transform =
+              "scaleX(" + clamp(gestureSqueeze, 0, 1).toFixed(3) + ")";
+          }
+          var lit = Math.round(clamp(p, 0, 1) * 5);
+          bars.forEach(function (b, i) { b.classList.toggle("on", i < lit); });
+        }
+
+        function spawnShard(cell, geo) {
+          var st = state(), it = item();
+          var sx = 1 + it.bulge * clamp(p, 0, 1), sy = 1 - it.squash * clamp(p, 0, 1);
+          var poly = cell.poly.map(function (pt) {
+            return [(pt[0] - cell.cx) * geo.R * 0.92, (pt[1] - cell.cy) * geo.R * 0.92];
+          });
+          st.shards.push({
+            poly: poly,
+            x: geo.cx + cell.cx * geo.R * sx,
+            y: geo.cy + cell.cy * geo.R * sy,
+            vx: (Math.random() - 0.5) * 46 + cell.cx * 30,
+            vy: -14 - Math.random() * 30,
+            rot: Math.random() * 6.28,
+            vr: (Math.random() - 0.5) * 7,
+            scale: 0.8 + Math.random() * 0.35,
+            landY: H - 16 - Math.random() * 30 - Math.min(26, st.shards.length * 1.1),
+            landed: false,
+            light: it.shell[0], dark: it.shell[2]
+          });
+          if (st.shards.length > 34) st.shards.splice(0, st.shards.length - 34);
+        }
+
+        function loop(now) {
+          var dt = Math.min(0.05, (now - lastT) / 1000);
+          lastT = now;
+          time += dt;
+          var it = item(), st = state();
+
+          if (gestureOn) {
+            gestureSqueeze += (gestureTargetSqueeze - gestureSqueeze) *
+              Math.min(1, dt * 14);
+            if (gesturePresent && now - gestureLastSeen > 700) {
+              gesturePresent = false;
+              gestureTargetSqueeze = 0;
+            }
+            if (gestureHolding && (!gesturePresent || gestureSqueeze < 0.08)) {
+              pressEnd(); /* fingers opened (or hand left): let go */
+            } else if (gesturePresent && !holding && gestureSqueeze > 0.30) {
+              gestureHolding = true;
+              pressStart(stage.getBoundingClientRect().left + gestureHandX * W);
+            }
+            if (gestureHolding) {
+              pressX = clamp((gestureHandX - 0.5) * 1.6, -0.8, 0.8);
+            }
+          }
+
+          if (holding) {
+            var prevP = p, prevDamage = st.damage;
+            if (gestureHolding) {
+              /* squeeze depth follows how tightly the fingers pinch */
+              var targetP = clamp((gestureSqueeze - 0.10) / 0.82, 0, 1);
+              p += clamp(targetP - p, -dt * 5, dt * 3.2);
+            } else {
+              p = Math.min(1, p + dt / 0.85);
+            }
+            peak = Math.max(peak, p);
+            var pVel = (p - prevP) / Math.max(dt, 0.001);
+            foamSet(0.02 + p * 0.05 + pVel * 0.05,
+              it.material === "jelly" ? 1500 - p * 700 : 760 - p * 340);
+
+            if (it.crackable && p > 0.42 && st.damage < 1) {
+              st.damage = Math.min(1, st.damage + (p - 0.42) * dt * 0.85);
+              var crossed = Math.floor(st.damage / 0.09) - Math.floor(prevDamage / 0.09);
+              if (crossed > 0) {
+                crackCluster(it.material, clamp(0.35 + p * 0.65, 0, 1));
+                if (navigator.vibrate) navigator.vibrate(it.material === "potato" ? [14, 26, 18] : 16);
+              }
+              /* shards break off and fall to the pile */
+              var geo = geometry();
+              st.cells.forEach(function (cell) {
+                if (cell.detached || !cell.detachable) return;
+                var sep = clamp((st.damage - cell.threshold) / 0.28, 0, 1);
+                if (sep > 0.86) {
+                  cell.detached = true;
+                  spawnShard(cell, geo);
+                  crackCluster(it.material, 0.4);
+                }
+              });
+            } else if (it.crackable && st.damage >= 1 && p > 0.75 && Math.random() < dt * 2.2) {
+              crackCluster(it.material, 0.28); /* last creaks of a fully cracked shell */
+            }
+            if (it.flow) {
+              var target = clamp((st.damage - 0.22) / 0.6, 0, 1) * (0.55 + 0.45 * p);
+              st.flowAmt += (target - st.flowAmt) * Math.min(1, dt * 3.2);
+            }
+            if (it.material === "potato" && p > 0.62 && Math.random() < dt * 5) {
+              crackCluster("potato", 0.3);
+            }
+          } else {
+            var acc = -it.spring * p - it.damp * vel;
+            vel += acc * dt;
+            p += vel * dt;
+            if (Math.abs(p) < 0.0008 && Math.abs(vel) < 0.008) { p = 0; vel = 0; }
+            if (it.flow) {
+              var rest = clamp((st.damage - 0.22) / 0.6, 0, 1) * 0.62;
+              st.flowAmt += (rest - st.flowAmt) * Math.min(1, dt * 1.6);
+            }
+          }
+
+          /* falling shards */
+          st.shards.forEach(function (sh) {
+            if (sh.landed) return;
+            sh.vy += 1500 * dt;
+            sh.x += sh.vx * dt;
+            sh.y += sh.vy * dt;
+            sh.rot += sh.vr * dt;
+            if (sh.y >= sh.landY) {
+              sh.y = sh.landY;
+              sh.landed = true;
+              sh.rot = Math.round(sh.rot / Math.PI) * Math.PI + (Math.random() - 0.5) * 0.7;
+              if (soundOn && AC) {
+                noiseHit({ dur: 0.05, type: "bandpass", freq: 1500 + Math.random() * 1600, q: 2, gain: 0.05, attack: 0.002 });
+              }
+            }
+          });
+
+          render();
+          requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+
+        /* ================= input ================= */
+        function pressStart(clientX) {
+          ensureAudio();
+          if (holding) return;
+          holding = true;
+          peak = Math.max(p, 0);
+          vel = 0;
+          var rect = stage.getBoundingClientRect();
+          var geo = geometry();
+          pressX = clamp(((clientX - rect.left) - geo.cx) / geo.R, -0.8, 0.8);
+          if (hintShown) { hintEl.classList.add("gone"); hintShown = false; }
+          sndPress(item());
+          foamStart(item());
+          if (navigator.vibrate) navigator.vibrate(10);
+        }
+        function pressEnd() {
+          if (!holding) { gestureHolding = false; return; }
+          holding = false;
+          gestureHolding = false;
+          vel = 0;
+          foamStop();
+          if (peak > 0.28) {
+            count++;
+            countEl.textContent = count;
+            sndRelease(item(), peak, state().flowAmt);
+            if (navigator.vibrate) navigator.vibrate(16);
+            var st = state();
+            if (item().crackable && st.damage >= 0.99) {
+              hintEl.textContent = "捏透啦 · 点右上角换个新的";
+              hintEl.classList.remove("gone");
+              hintShown = true;
+            }
+          }
+          peak = 0;
+        }
+        cv.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+          pressStart(e.clientX);
+        });
+        cv.addEventListener("pointermove", function (e) {
+          if (!holding) return;
+          var rect = stage.getBoundingClientRect();
+          var geo = geometry();
+          pressX = clamp(((e.clientX - rect.left) - geo.cx) / geo.R, -0.8, 0.8);
+        });
+        cv.addEventListener("pointerup", pressEnd);
+        cv.addEventListener("pointercancel", pressEnd);
+        cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        document.addEventListener("keydown", function (e) {
+          if (e.code === "Space" && !e.repeat) { e.preventDefault(); pressStart(stage.getBoundingClientRect().left + W / 2); }
+          if (e.code === "ArrowRight") selectItem((current + 1) % ITEMS.length);
+          if (e.code === "ArrowLeft") selectItem((current + ITEMS.length - 1) % ITEMS.length);
+          if (e.code === "KeyR") resetCurrent();
+          if (e.code === "KeyG" && !e.repeat) toggleGesture();
+        });
+        document.addEventListener("keyup", function (e) {
+          if (e.code === "Space") pressEnd();
+        });
+
+        /* ================= switching / tools ================= */
+        var picker = document.getElementById("picker");
+        var pickBtns = [];
+
+        ITEMS.forEach(function (it, idx) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "pick" + (idx === 0 ? " active" : "");
+          btn.setAttribute("aria-label", it.name);
+          var thumb = document.createElement("canvas");
+          thumb.width = thumb.height = 144;
+          var label = document.createElement("span");
+          label.textContent = it.short;
+          btn.appendChild(thumb);
+          btn.appendChild(label);
+          btn.addEventListener("click", function () { selectItem(idx); });
+          picker.appendChild(btn);
+          pickBtns.push(btn);
+          /* realistic thumbnail: same renderer, intact state */
+          var tctx = thumb.getContext("2d");
+          var fake = { damage: 0, cells: it.crackable ? states[it.key].cells : null,
+                       shards: [], deco: states[it.key].deco, flowAmt: 0 };
+          /* draw with a pristine copy so detached flags don't leak in */
+          if (fake.cells) {
+            fake.cells = fake.cells.map(function (c) {
+              var copy = {}; for (var k in c) copy[k] = c[k]; copy.detached = false; return copy;
+            });
+          }
+          drawSquishy(tctx, 72, 76, 54, it, fake, 0, 0, 1.3, 0, true);
+        });
+
+        function applyTheme() {
+          var it = item();
+          app.style.background = "linear-gradient(180deg," + it.bg[0] + "," + it.bg[1] + ")";
+          nameEl.textContent = it.name;
+          descEl.textContent = it.desc;
+          pickBtns.forEach(function (b, i) { b.classList.toggle("active", i === current); });
+        }
+        function selectItem(idx) {
+          if (idx === current) { applyTheme(); return; }
+          current = idx;
+          p = 0; vel = 0; holding = false; peak = 0;
+          foamStop();
+          applyTheme();
+          ensureAudio();
+          toneHit({ f0: 520, f1: 760, dur: 0.14, gain: 0.06 });
+          if (state().damage >= 0.99 && item().crackable) {
+            hintEl.textContent = "这一只捏透啦 · 点右上角换个新的";
+            hintEl.classList.remove("gone"); hintShown = true;
+          } else if (!hintShown) {
+            hintEl.classList.add("gone");
+          }
+        }
+        function resetCurrent() {
+          var st = state(), it = item();
+          st.damage = 0;
+          st.flowAmt = 0;
+          st.shards = [];
+          if (st.cells) st.cells.forEach(function (c) { c.detached = false; });
+          p = 0; vel = 0; holding = false; peak = 0;
+          foamStop();
+          ensureAudio();
+          toneHit({ f0: 660, f1: 990, dur: 0.16, gain: 0.07 });
+          noiseHit({ dur: 0.12, type: "bandpass", freq: 900, sweep: 1900, q: 1.6, gain: 0.05, attack: 0.01 });
+          hintEl.textContent = "新的来啦 · 按住捏捏";
+          hintEl.classList.remove("gone");
+          hintShown = true;
+          if (navigator.vibrate) navigator.vibrate(12);
+        }
+        document.getElementById("resetBtn").addEventListener("click", resetCurrent);
+
+        var soundBtn = document.getElementById("soundBtn");
+        soundBtn.addEventListener("click", function () {
+          soundOn = !soundOn;
+          soundBtn.classList.toggle("off", !soundOn);
+          soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+          var wave = soundBtn.querySelector(".wave");
+          if (wave) wave.style.opacity = soundOn ? "1" : "0.25";
+          if (soundOn) { ensureAudio(); toneHit({ f0: 520, f1: 780, dur: 0.14, gain: 0.07 }); }
+          else foamStop();
+        });
+
+        /* ================= gesture pinch (camera, on-device) ================= */
+        var gestureBtn = document.getElementById("gestureBtn");
+        var gestureBox = document.getElementById("gestureBox");
+        var gestureVideo = document.getElementById("gestureVideo");
+        var gestureCanvas = document.getElementById("gestureCanvas");
+        var gestureStatus = document.getElementById("gestureStatus");
+        var gestureHelp = document.getElementById("gestureHelp");
+        var gestureHelpTitle = document.getElementById("gestureHelpTitle");
+        var gestureHelpText = document.getElementById("gestureHelpText");
+        var gestureHelpSteps = document.getElementById("gestureHelpSteps");
+        var gctx = gestureCanvas.getContext("2d");
+        var gestureStream = null, gestureHands = null, gestureRaf = 0;
+        var gestureSending = false, gestureLastSend = 0, gestureLoading = false;
+        var gestureOpenRatio = 0.95, gestureSawResult = false, gestureStatusText = "";
+
+        function setGestureStatus(text) {
+          if (text === gestureStatusText) return;
+          gestureStatusText = text;
+          gestureStatus.textContent = text;
+          gestureStatus.classList.toggle("show", !!text);
+        }
+        function loadScriptOnce(src) {
+          return new Promise(function (resolve, reject) {
+            var s = document.createElement("script");
+            s.src = src;
+            s.onload = resolve;
+            s.onerror = function () { reject(new Error("load")); };
+            document.head.appendChild(s);
+          });
+        }
+        function dist2(a, b) {
+          var dx = a.x - b.x, dy = a.y - b.y;
+          return Math.sqrt(dx * dx + dy * dy);
+        }
+        function onGestureResults(results) {
+          if (!gestureOn) return;
+          if (!gestureSawResult) gestureSawResult = true;
+          var lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
+          gctx.clearRect(0, 0, gestureCanvas.width, gestureCanvas.height);
+          if (!lm) {
+            gesturePresent = false;
+            gestureTargetSqueeze = 0;
+            setGestureStatus("把手举到摄像头前");
+            return;
+          }
+          var thumb = lm[4], index = lm[8];
+          var handScale = Math.max(0.001, dist2(lm[0], lm[9]));
+          var ratio = dist2(thumb, index) / handScale;
+          /* learn how wide this hand opens, so the pinch range fits it */
+          if (ratio > gestureOpenRatio) {
+            gestureOpenRatio = Math.min(1.3, ratio);
+          }
+          var start = gestureOpenRatio * 0.72;
+          var raw = clamp((start - ratio) / Math.max(0.2, start - 0.18), 0, 1);
+          gestureTargetSqueeze = lerp(gestureTargetSqueeze, raw, 0.55);
+          gesturePresent = true;
+          gestureLastSeen = performance.now();
+          gestureHandX = lerp(gestureHandX, 1 - (thumb.x + index.x) / 2, 0.5);
+          gestureHandY = lerp(gestureHandY, (thumb.y + index.y) / 2, 0.5);
+          setGestureStatus(gestureSqueeze > 0.3
+            ? "捏住啦 · 越紧裂得越开，松手弹回来"
+            : "拇指和食指捏合 · 隔空捏它");
+          /* fingertip dots + pinch line on the preview (mirrored) */
+          var cw = gestureCanvas.width, ch = gestureCanvas.height;
+          var tx = (1 - thumb.x) * cw, ty = thumb.y * ch;
+          var ix = (1 - index.x) * cw, iy = index.y * ch;
+          var hot = gestureTargetSqueeze > 0.3;
+          gctx.strokeStyle = hot ? "rgba(242,140,174,0.95)" : "rgba(255,255,255,0.85)";
+          gctx.lineWidth = 3;
+          gctx.beginPath(); gctx.moveTo(tx, ty); gctx.lineTo(ix, iy); gctx.stroke();
+          [[tx, ty], [ix, iy]].forEach(function (pt) {
+            gctx.beginPath(); gctx.arc(pt[0], pt[1], 8, 0, 6.2832);
+            gctx.fillStyle = hot ? "#d95782" : "rgba(47,43,54,0.75)";
+            gctx.fill();
+            gctx.strokeStyle = "#fff"; gctx.lineWidth = 2.5; gctx.stroke();
+          });
+        }
+        function gesturePump() {
+          if (!gestureOn) return;
+          gestureRaf = requestAnimationFrame(gesturePump);
+          var now = performance.now();
+          if (gestureSending || !gestureHands || gestureVideo.readyState < 2) return;
+          if (now - gestureLastSend < 33) return;
+          gestureLastSend = now;
+          gestureSending = true;
+          gestureHands.send({ image: gestureVideo }).then(function () {
+            gestureSending = false;
+          }).catch(function () {
+            gestureSending = false;
+          });
+        }
+        function hideGestureHelp() { gestureHelp.classList.remove("show"); }
+        function showGestureHelp(kind) {
+          var embedded = false;
+          try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
+          var title = "摄像头权限没弹出来", text = "", steps = true;
+          if (kind === "blocked") {
+            text = embedded
+              ? "这个内嵌窗口把摄像头拦住了，所以浏览器没弹权限框。把游戏的分享链接复制到 Chrome 或 Safari 里打开，再点「手势捏」，允许弹窗就会出来。也可以先按下面检查 Mac 的设置："
+              : "浏览器直接拒绝了、没弹框，通常是之前点过「拒绝」，或 Mac 没给浏览器摄像头权限。按下面改完再试：";
+          } else if (kind === "nocamera") {
+            title = "没找到摄像头";
+            text = "这台设备上没检测到能用的摄像头。插好外接摄像头（或检查 Mac 的摄像头有没有被遮挡/关闭），再点「再试一次」。";
+            steps = false;
+          } else if (kind === "busy") {
+            title = "摄像头被占用了";
+            text = "摄像头正被别的软件用着（会议、直播之类）。关掉它，再点「再试一次」。";
+            steps = false;
+          } else if (kind === "load") {
+            title = "手势识别没加载出来";
+            text = "摄像头已经允许了，是识别模型没下载下来。检查网络后点「再试一次」。";
+            steps = false;
+          } else if (kind === "unsupported") {
+            text = "这个浏览器或打开方式不支持摄像头。把游戏的分享链接复制到 Chrome 或 Safari 里打开，再点「手势捏」。";
+            steps = false;
+          } else {
+            text = "摄像头没打开成功。按下面检查完，再点「再试一次」：";
+          }
+          gestureHelpTitle.textContent = title;
+          gestureHelpText.textContent = text;
+          gestureHelpSteps.style.display = steps ? "" : "none";
+          gestureHelp.classList.add("show");
+        }
+        function stopGesture(message, helpKind) {
+          gestureOn = false;
+          gestureLoading = false;
+          gesturePresent = false;
+          gestureTargetSqueeze = 0;
+          gestureSqueeze = 0;
+          if (gestureRaf) cancelAnimationFrame(gestureRaf);
+          gestureRaf = 0;
+          if (gestureStream) {
+            gestureStream.getTracks().forEach(function (t) { t.stop(); });
+            gestureStream = null;
+          }
+          gestureVideo.srcObject = null;
+          gestureBox.classList.remove("show");
+          gestureBtn.classList.remove("on");
+          gestureBtn.setAttribute("aria-pressed", "false");
+          if (gestureHolding) pressEnd();
+          if (helpKind) {
+            setGestureStatus("");
+            showGestureHelp(helpKind);
+          } else if (message) {
+            setGestureStatus(message);
+            setTimeout(function () {
+              if (!gestureOn) setGestureStatus("");
+            }, 6000);
+          } else {
+            setGestureStatus("");
+          }
+        }
+        function toggleGesture() {
+          if (gestureOn || gestureLoading) { hideGestureHelp(); stopGesture(""); return; }
+          hideGestureHelp();
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showGestureHelp("unsupported");
+            return;
+          }
+          gestureLoading = true;
+          gestureSawResult = false;
+          gestureBtn.classList.add("on");
+          gestureBtn.setAttribute("aria-pressed", "true");
+          setGestureStatus("正在请求摄像头… 弹窗出现时点「允许」");
+          /* ask for the camera FIRST, synchronously in the click, so the
+             browser permission prompt is the first thing that happens;
+             the hand-tracking model loads only after permission is granted */
+          var cameraReady;
+          try {
+            cameraReady = navigator.mediaDevices.getUserMedia({
+              video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+              audio: false
+            });
+          } catch (syncErr) {
+            cameraReady = Promise.reject(syncErr);
+          }
+          cameraReady = cameraReady.catch(function (err) {
+            /* some cameras reject the size/facing hints; retry plain */
+            if (err && (err.name === "OverconstrainedError" || err.name === "NotFoundError")) {
+              return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            }
+            throw err;
+          });
+          cameraReady.then(function (stream) {
+            if (!gestureLoading) { /* toggled off while waiting for permission */
+              stream.getTracks().forEach(function (t) { t.stop(); });
+              return null;
+            }
+            gestureStream = stream;
+            gestureVideo.srcObject = stream;
+            setGestureStatus("摄像头开了，正在加载手势识别…");
+            var modelReady = (typeof Hands !== "undefined")
+              ? Promise.resolve()
+              : loadScriptOnce("https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js");
+            return Promise.all([modelReady, gestureVideo.play()]);
+          }).then(function (vals) {
+            if (!vals || !gestureLoading) return;
+            if (typeof Hands === "undefined") throw new Error("load");
+            if (!gestureHands) {
+              gestureHands = new Hands({
+                locateFile: function (file) {
+                  return "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/" + file;
+                }
+              });
+              gestureHands.setOptions({
+                maxNumHands: 1,
+                modelComplexity: 0,
+                minDetectionConfidence: 0.55,
+                minTrackingConfidence: 0.5
+              });
+              gestureHands.onResults(onGestureResults);
+            }
+            ensureAudio();
+            gestureLoading = false;
+            gestureOn = true;
+            gestureBox.classList.add("show");
+            setGestureStatus("把手举到摄像头前");
+            gesturePump();
+          }).catch(function (err) {
+            if (!gestureLoading) return; /* user already toggled it off */
+            var kind = "generic";
+            if (err && err.message === "load") kind = "load";
+            else if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) kind = "blocked";
+            else if (err && (err.name === "NotFoundError" || err.name === "DevicesNotFoundError" || err.name === "OverconstrainedError")) kind = "nocamera";
+            else if (err && (err.name === "NotReadableError" || err.name === "TrackStartError")) kind = "busy";
+            stopGesture("", kind);
+          });
+        }
+        gestureBtn.addEventListener("click", toggleGesture);
+        document.getElementById("gestureRetryBtn").addEventListener("click", function () {
+          hideGestureHelp();
+          toggleGesture();
+        });
+        document.getElementById("gestureHelpClose").addEventListener("click", hideGestureHelp);
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden && (gestureOn || gestureLoading)) stopGesture("");
+        });
+
+        applyTheme();
+      })();
+    </script>
+  </body>
+</html>
